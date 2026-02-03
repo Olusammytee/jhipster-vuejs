@@ -27,7 +27,7 @@
                     <dt><span v-text="$t('userManagement.createdDate')">Created Date</span></dt>
                     <dd><%_ if (enableTranslation) { _%>
                       <span v-if="user.createdDate">
-                        {{$d(Date.parse(user.createdDate), 'long') }}
+                        {{$d(user.createdDate, 'long') }}
                       </span>
                       <%_ } else { _%>
                       {{user.createdDate | formatDate }}
@@ -38,7 +38,7 @@
                     <dt><span v-text="$t('userManagement.lastModifiedDate')">Last Modified Date</span></dt>
                     <dd><%_ if (enableTranslation) { _%>
                       <span v-if="user.lastModifiedDate">
-                          {{$d(Date.parse(user.lastModifiedDate), 'long') }}
+                          {{$d(user.lastModifiedDate, 'long') }}
                       </span>
                       <%_ } else { _%>
                       {{user.lastModifiedDate | formatDate }}

@@ -2,6 +2,9 @@ import axios from 'axios';
 <% if (pagination !== 'no') { %>
 import buildPaginationQueryOpts from '@/shared/sort/sorts';
 <% } %>
+<%_ if (fieldsContainDate) { _%>
+import { parseISO } from 'date-fns';
+<%_ } _%>
 import { I<%= entityAngularName %> } from '@/shared/model/<%= entityModelFileName %>.model';
 
 <%_
@@ -14,11 +17,40 @@ const baseSearchApiUrl = '<%= baseApi %>_search/<%= entityApiUrl %>?query=';
 <%_ } _%>
 
 export default class <%= entityAngularName %>Service {
+  <%_ if (fieldsContainDate) { _%>
+  public convertDateFromServer(entity: I<%= entityAngularName %>): I<%= entityAngularName %> {
+    if (!entity) {
+      return entity;
+    }
+    return Object.assign({}, entity, {
+      <%_ fields.forEach((field) => {
+          const fieldType = field.fieldType;
+          if (['LocalDate', 'Instant', 'ZonedDateTime'].includes(fieldType)) { _%>
+      <%= field.fieldName %>: entity.<%= field.fieldName %> ? parseISO(entity.<%= field.fieldName %> as any) : null,
+      <%_ } _%>
+      <%_ }) _%>
+    });
+  }
+
+  public convertDateArrayFromServer(entities: I<%= entityAngularName %>[]): I<%= entityAngularName %>[] {
+    return entities ? entities.map(entity => this.convertDateFromServer(entity)) : entities;
+  }
+  <%_ } _%>
   <%_ if (searchEngine === 'elasticsearch') { _%>
   public search(query<% if (pagination !== 'no') { %>, paginationQuery<% } %>) : Promise<any> {
     return new Promise<any>((resolve, reject) => {
       axios.get(`${baseSearchApiUrl}${query}<% if (pagination !== 'no') { %>&${buildPaginationQueryOpts(paginationQuery)}<% } %>`).then(res => {
+        <%_ if (fieldsContainDate) { _%>
+        const converted = this.convertDateArrayFromServer(res.data);
+        <%_ if (pagination !== 'no') { _%>
+        res.data = converted;
+        resolve(res);
+        <%_ } else { _%>
+        resolve(converted);
+        <%_ } _%>
+        <%_ } else { _%>
         resolve(<% if (pagination !== 'no') { %>res<% } else { %>res.data<% } %>);
+        <%_ } _%>
       }).catch(err => { reject(err); });
     });
   }
@@ -27,7 +59,11 @@ export default class <%= entityAngularName %>Service {
   public find(id: <% if (pkType === 'String'  || pkType === 'UUID') { %>string<% } else { %>number<% } %>) : Promise<I<%= entityAngularName %>> {
     return new Promise<I<%= entityAngularName %>>((resolve, reject) => {
       axios.get(`${baseApiUrl}/${id}`).then(res => {
+        <%_ if (fieldsContainDate) { _%>
+        resolve(this.convertDateFromServer(res.data));
+        <%_ } else { _%>
         resolve(res.data);
+        <%_ } _%>
       }).catch(err => { reject(err); });
     });
   }
@@ -35,7 +71,18 @@ export default class <%= entityAngularName %>Service {
   public retrieve(<% if (pagination !== 'no') { %>paginationQuery?: any<% } %>) : Promise<any> {
     return new Promise<any>((resolve, reject) => {
       axios.get(baseApiUrl<% if (pagination !== 'no') { %> + `?${buildPaginationQueryOpts(paginationQuery)}` <% } %>).then(res => {
+        <%_ if (fieldsContainDate) { _%>
+        const data = res.data ? res.data : res;
+        const converted = this.convertDateArrayFromServer(data);
+        if (res.data) {
+          res.data = converted;
+          resolve(res);
+        } else {
+          resolve(converted);
+        }
+        <%_ } else { _%>
         resolve(res);
+        <%_ } _%>
       }).catch(err => { reject(err); });
     });
   }
@@ -53,7 +100,11 @@ export default class <%= entityAngularName %>Service {
   public create(entity: I<%= entityAngularName %>) : Promise<I<%= entityAngularName %>> {
     return new Promise<I<%= entityAngularName %>>((resolve, reject) => {
       axios.post(`${baseApiUrl}`, entity).then(res => {
+        <%_ if (fieldsContainDate) { _%>
+        resolve(this.convertDateFromServer(res.data));
+        <%_ } else { _%>
         resolve(res.data);
+        <%_ } _%>
       }).catch(err => { reject(err); });
     });
   }
@@ -61,7 +112,11 @@ export default class <%= entityAngularName %>Service {
   public update(entity: I<%= entityAngularName %>) : Promise<I<%= entityAngularName %>> {
     return new Promise<I<%= entityAngularName %>>((resolve, reject) => {
       axios.put(`${baseApiUrl}`, entity).then(res => {
+        <%_ if (fieldsContainDate) { _%>
+        resolve(this.convertDateFromServer(res.data));
+        <%_ } else { _%>
         resolve(res.data);
+        <%_ } _%>
       }).catch(err => { reject(err); });
     });
   }

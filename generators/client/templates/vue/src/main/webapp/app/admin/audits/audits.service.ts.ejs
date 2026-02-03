@@ -1,10 +1,25 @@
 import axios, { AxiosInstance } from 'axios';
+import { parseISO } from 'date-fns';
 
 export default class AuditsService {
   private axios: AxiosInstance;
 
   constructor() {
     this.axios = axios;
+  }
+
+  public convertDateFromServer(audit: any): any {
+    if (!audit) {
+      return audit;
+    }
+    return Object.assign({}, audit, {
+      timestamp: audit.timestamp ? parseISO(audit.timestamp) : null,
+      auditEventDate: audit.auditEventDate ? parseISO(audit.auditEventDate) : null,
+    });
+  }
+
+  public convertDateArrayFromServer(audits: any[]): any[] {
+    return audits ? audits.map(audit => this.convertDateFromServer(audit)) : audits;
   }
 
   public query(req: any): Promise<any> {
@@ -18,7 +33,10 @@ export default class AuditsService {
     return new Promise(resolve => {
       axios
         .get(`management/audits?fromDate=${req.fromDate}&toDate=${req.toDate}&${sorts}&page=${req.page}&size=${req.size}`)
-        .then(res => resolve(res));
+        .then(res => {
+          res.data = this.convertDateArrayFromServer(res.data);
+          resolve(res);
+        });
     });
   }
 }
